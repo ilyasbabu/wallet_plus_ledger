@@ -32,8 +32,18 @@ async def register_user(db: AsyncIOMotorDatabase, data: RegisterRequest) -> User
             detail="Email is already registered",
         )
 
+    user_id = str(result.inserted_id)
+    await db.wallets.insert_one(
+        {
+            "user_id": user_id,
+            "balance": 0.0,
+            "created_at": now,
+            "updated_at": now,
+        }
+    )
+
     return UserOut(
-        id=str(result.inserted_id),
+        id=user_id,
         name=user_doc["name"],
         email=user_doc["email"],
         created_at=now,
