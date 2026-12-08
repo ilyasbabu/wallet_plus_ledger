@@ -37,6 +37,8 @@ async def register_user(db: AsyncIOMotorDatabase, data: RegisterRequest) -> User
         {
             "user_id": user_id,
             "balance": 0.0,
+            "positions": {},
+            "version": 0,
             "created_at": now,
             "updated_at": now,
         }

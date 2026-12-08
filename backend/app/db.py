@@ -13,6 +13,7 @@ async def connect_db() -> None:
     await db.users.create_index("email", unique=True)
     await db.wallets.create_index("user_id", unique=True)
     await db.prices.create_index("symbol", unique=True)
+    await db.transactions.create_index([("user_id", 1), ("created_at", -1)])
 
 
 async def close_db() -> None:

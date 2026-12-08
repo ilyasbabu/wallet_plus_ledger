@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
 from app.db import close_db, connect_db
-from app.routers import auth, wallet
+from app.routers import auth, transactions, wallet
 
 
 @asynccontextmanager
@@ -27,6 +27,7 @@ app.add_middleware(
 
 app.include_router(auth.router)
 app.include_router(wallet.router)
+app.include_router(transactions.router)
 
 
 @app.get("/health", tags=["Health"])
