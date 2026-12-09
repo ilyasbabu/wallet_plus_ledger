@@ -41,7 +41,7 @@ class PnLResponse(BaseModel):
                     "total_pnl": 190.0,
                     "symbols": [
                         {
-                            "symbol": "USD",
+                            "symbol": "AAPL",
                             "quantity_held": 10.0,
                             "avg_cost": 185.5,
                             "current_price": 192.5,

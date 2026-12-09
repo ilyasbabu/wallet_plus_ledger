@@ -36,7 +36,7 @@ class TransactionCreate(BaseModel):
         json_schema_extra={
             "examples": [
                 {"type": "deposit", "amount": 5000.0},
-                {"type": "buy", "symbol": "USD", "quantity": 10, "price": 185.5},
+                {"type": "buy", "symbol": "AAPL", "quantity": 10, "price": 185.5},
             ]
         }
     )
