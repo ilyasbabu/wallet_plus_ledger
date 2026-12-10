@@ -118,3 +118,11 @@ Two concurrent requests (e.g., simultaneous withdrawals or buys) must never over
 ### 3. FE Token Storage
 - The JWT and user profile are stored in `localStorage` so sessions survive page refreshes, and the `fetch` wrapper clears them on `401` responses.
 - **Trade-off:** `localStorage` is simple for a decoupled SPA + Bearer API (and works seamlessly with Swagger's `HTTPBearer` flow), though in a hardened production setup an `HttpOnly`, `Secure`, `SameSite` cookie is preferred to protect tokens against XSS.
+
+---
+
+## Live Deployment
+
+- **Frontend (Vercel):** https://wallet-plus-ledger.vercel.app/
+- **Backend API (Render):** https://wallet-plus-ledger.onrender.com/
+- **Swagger Docs:** https://wallet-plus-ledger.onrender.com/docs
