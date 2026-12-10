@@ -4,8 +4,8 @@ A full-stack wallet and trading ledger built with **FastAPI**, **MongoDB**, and 
 
 ## Tech Stack
 
-- **Backend:** Python, FastAPI, MongoDB
-- **Frontend:** React, TypeScript, Tailwind CSS
+- **Backend:** Python 3.12, FastAPI, MongoDB, Motor, bcrypt, PyJWT, pytest
+- **Frontend:** React 18, TypeScript, Tailwind CSS, axios, VITE, recharts
 
 ## Project Structure
 
