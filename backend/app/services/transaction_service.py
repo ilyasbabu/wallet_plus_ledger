@@ -10,53 +10,72 @@ from app.schemas.transaction import TransactionCreate, TransactionListResponse, 
 MAX_RETRIES = 5
 
 
-def _build_wallet_update(wallet: dict, data: TransactionCreate) -> tuple[dict, dict, float, float]:
-    balance = float(wallet["balance"])
-
-    if data.type in ("deposit", "withdraw"):
-        total = round(data.amount, 2)
-        if data.type == "deposit":
-            new_balance = round(balance + total, 2)
-            return {}, {"balance": new_balance}, total, new_balance
-        if balance < total:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Insufficient wallet balance")
-        new_balance = round(balance - total, 2)
-        return {"balance": {"$gte": total}}, {"balance": new_balance}, total, new_balance
-
-    symbol = data.symbol
-    qty, price = round(data.quantity, 6), round(data.price, 4)
-    total = round(qty * price, 2)
-    pos = (wallet.get("positions") or {}).get(symbol) or {"quantity": 0.0, "avg_cost": 0.0, "realized_pnl": 0.0}
-    held, avg_cost, realized = float(pos["quantity"]), float(pos["avg_cost"]), float(pos["realized_pnl"])
-
-    if data.type == "buy":
-        if balance < total:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Insufficient wallet balance")
-        new_balance = round(balance - total, 2)
-        new_qty = round(held + qty, 6)
-        new_avg = round(((held * avg_cost) + (qty * price)) / new_qty, 6)
-        new_pos = {"quantity": new_qty, "avg_cost": new_avg, "realized_pnl": round(realized, 2)}
-        return {"balance": {"$gte": total}}, {"balance": new_balance, f"positions.{symbol}": new_pos}, total, new_balance
-
-    if held < qty:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Insufficient {symbol} holdings (held: {held})")
-    new_balance = round(balance + total, 2)
-    new_qty = round(held - qty, 6)
-    new_pos = {
-        "quantity": new_qty,
-        "avg_cost": 0.0 if new_qty == 0 else avg_cost,
-        "realized_pnl": round(realized + (price - avg_cost) * qty, 2),
-    }
-    return {f"positions.{symbol}.quantity": {"$gte": qty}}, {"balance": new_balance, f"positions.{symbol}": new_pos}, total, new_balance
-
-
 async def create_transaction(db: AsyncIOMotorDatabase, user_id: str, data: TransactionCreate) -> TransactionOut:
     for _ in range(MAX_RETRIES):
         wallet = await db.wallets.find_one({"user_id": user_id})
         if not wallet:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Wallet not found")
 
-        guard, updates, total, new_balance = _build_wallet_update(wallet, data)
+        balance = float(wallet["balance"])
+        guard: dict = {}
+        updates: dict = {}
+
+        if data.type == "deposit":
+            total = round(data.amount, 2)
+            new_balance = round(balance + total, 2)
+            updates = {"balance": new_balance}
+
+        elif data.type == "withdraw":
+            total = round(data.amount, 2)
+            if balance < total:
+                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Insufficient wallet balance")
+            new_balance = round(balance - total, 2)
+            guard = {"balance": {"$gte": total}}
+            updates = {"balance": new_balance}
+
+        else:
+            symbol = data.symbol
+            qty = round(data.quantity, 6)
+            price = round(data.price, 4)
+            total = round(qty * price, 2)
+
+            positions = wallet.get("positions") or {}
+            pos = positions.get(symbol) or {"quantity": 0.0, "avg_cost": 0.0, "realized_pnl": 0.0}
+            held = float(pos["quantity"])
+            avg_cost = float(pos["avg_cost"])
+            realized = float(pos["realized_pnl"])
+
+            if data.type == "buy":
+                if balance < total:
+                    raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Insufficient wallet balance")
+                new_balance = round(balance - total, 2)
+                new_qty = round(held + qty, 6)
+                new_avg = round(((held * avg_cost) + (qty * price)) / new_qty, 6)
+                guard = {"balance": {"$gte": total}}
+                updates = {
+                    "balance": new_balance,
+                    f"positions.{symbol}": {"quantity": new_qty, "avg_cost": new_avg, "realized_pnl": round(realized, 2)},
+                }
+
+            elif data.type == "sell":
+                if held < qty:
+                    raise HTTPException(
+                        status_code=status.HTTP_400_BAD_REQUEST,
+                        detail=f"Insufficient {symbol} holdings (held: {held})",
+                    )
+                new_balance = round(balance + total, 2)
+                new_qty = round(held - qty, 6)
+                trade_pnl = (price - avg_cost) * qty
+                guard = {f"positions.{symbol}.quantity": {"$gte": qty}}
+                updates = {
+                    "balance": new_balance,
+                    f"positions.{symbol}": {
+                        "quantity": new_qty,
+                        "avg_cost": 0.0 if new_qty == 0 else avg_cost,
+                        "realized_pnl": round(realized + trade_pnl, 2),
+                    },
+                }
+
         now = datetime.now(timezone.utc)
         version = wallet.get("version")
         version_filter = {"version": {"$exists": False}} if version is None else {"version": version}
